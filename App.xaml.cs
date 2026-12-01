@@ -2,7 +2,9 @@
 using GearChargeMonitor.Services;
 using H.NotifyIcon;
 using System;
+using System.Collections.Generic;
 using System.Drawing;
+using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -20,6 +22,7 @@ namespace GearChargeMonitor
         private readonly HidExplore _hidExplore = new();
         private readonly IconGeneratorService _iconGenerator = new();
         private readonly AutoStartService _autoStartService = new();
+        private readonly BluetoothBatteryService _bluetoothService = new();
         private DispatcherTimer? _timer;
         private int? _lastKnownPercent;
 
@@ -61,9 +64,22 @@ namespace GearChargeMonitor
             if (_trayIcon == null) return;
 
             DeviceBatteryInfo? info = await Task.Run(() => _hidExplore.FindDongleInterfaces());
+            IReadOnlyList<DeviceBatteryInfo> bluetoothDevices = await _bluetoothService.GetConnectedBluetoothDevicesAsync();
+            string bluetoothTooltip = BuildBluetoothTooltip(bluetoothDevices);
 
             if (info == null)
             {
+                // Донгла нет - если есть Bluetooth-устройства, показываем самое разряженное
+                if (bluetoothDevices.Count > 0)
+                {
+                    DeviceBatteryInfo worst = bluetoothDevices.OrderBy(d => d.BatteryPercent).First();
+                    Color worstColor = worst.BatteryPercent <= 20 ? Color.OrangeRed : Color.White;
+
+                    SetTrayIcon(worst.BatteryPercent.ToString(), worstColor);
+                    _trayIcon.ToolTipText = TrimTooltip($"{worst.Name}: {worst.BatteryPercent}%{bluetoothTooltip}");
+                    return;
+                }
+
                 SetTrayIcon("?", Color.Gray);
                 _trayIcon.ToolTipText = "Cant find dongle";
                 return;
@@ -75,7 +91,7 @@ namespace GearChargeMonitor
                 string tipText = _lastKnownPercent.HasValue ? $"{_lastKnownPercent}%" : "unknown";
 
                 SetTrayIcon(iconText, Color.Gray);
-                _trayIcon.ToolTipText = $"{info.Name}: {tipText} (sleeping)";
+                _trayIcon.ToolTipText = TrimTooltip($"{info.Name}: {tipText} (sleeping){bluetoothTooltip}");
                 return;
             }
 
@@ -92,9 +108,31 @@ namespace GearChargeMonitor
             }
 
             SetTrayIcon(info.BatteryPercent.ToString(), textColor);
-            _trayIcon.ToolTipText = info.isCharging
+            string tooltip = info.isCharging
                 ? $"{info.Name}: {info.BatteryPercent}%  (charging)"
                 : $"{info.Name}: {info.BatteryPercent}%";
+
+            _trayIcon.ToolTipText = TrimTooltip(tooltip + bluetoothTooltip);
+        }
+
+        private static string BuildBluetoothTooltip(IReadOnlyList<DeviceBatteryInfo> devices)
+        {
+            if (devices.Count == 0) return string.Empty;
+
+            var builder = new StringBuilder();
+            foreach (DeviceBatteryInfo device in devices)
+            {
+                builder.Append('\n').Append($"{device.Name}: {device.BatteryPercent}%");
+            }
+
+            return builder.ToString();
+        }
+
+        // Windows режет текст подсказки трея по длине, поэтому не даём ему вырасти
+        private static string TrimTooltip(string text)
+        {
+            const int maxLength = 120;
+            return text.Length <= maxLength ? text : text[..maxLength];
         }
 
         private async void RefreshMenuItem_Click(object sender, RoutedEventArgs e)
