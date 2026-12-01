@@ -8,25 +8,14 @@ using Windows.Devices.Enumeration;
 
 namespace GearChargeMonitor.Services
 {
-    /// <summary>
-    /// Читает заряд Bluetooth-устройств (наушники, геймпады, колонки) из свойств PnP,
-    /// которые Windows заполняет сама. Своего протокола опроса тут нет - в отличие
-    /// от донглов 2.4G, для Bluetooth-стека Windows сам знает заряд, если устройство
-    /// его сообщает.
-    /// </summary>
     public class BluetoothBatteryService
     {
-        // DEVPKEY_Device_BatteryLevel - обычное целое 0..100
         private const string BatteryPropertyKey = "{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2";
 
-        // System.Devices.Aep.IsConnected - подключено ли устройство прямо сейчас.
-        // Нужно, чтобы не показывать заряд наушников, которые лежат в выключенном виде.
         private const string IsConnectedPropertyKey = "{83DA6326-97A6-4088-9453-A1923F573B29} 15";
 
-        // Запасной ключ: часть устройств/драйверов публикует заряд только сюда
         private const string BatteryLifePropertyKey = "System.Devices.BatteryLife";
 
-        // Классический Bluetooth + Bluetooth LE
         private const string BluetoothAqsFilter =
             "(System.Devices.Aep.ProtocolId:=\"{e0cbf06c-cd8b-4647-bb8a-263b43f0f974}\" OR " +
             "System.Devices.Aep.ProtocolId:=\"{bb7bb05e-5972-42b5-94fc-76eaa7084d49}\")";
@@ -65,8 +54,6 @@ namespace GearChargeMonitor.Services
                 {
                     Name = string.IsNullOrWhiteSpace(device.Name) ? device.Id : device.Name,
                     BatteryPercent = percent,
-                    // Для Bluetooth Windows не отдаёт "на зарядке" и "уснул" -
-                    // таких свойств в PnP просто нет.
                     isCharging = false,
                     isAsleep = false
                 });
@@ -86,9 +73,6 @@ namespace GearChargeMonitor.Services
                 return connected;
             }
 
-            // Свойства IsConnected у AssociationEndpoint часто нет вообще.
-            // IsEnabled тогда работает как "устройство на связи": у выключенных
-            // наушников/телефонов он False, у подключённых True. Проверено на Windows 11.
             return device.IsEnabled;
         }
 
