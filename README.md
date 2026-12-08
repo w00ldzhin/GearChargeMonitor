@@ -15,6 +15,7 @@ A simple Windows tray app to check the battery level of my wireless mouse withou
 
 ## Supported devices
 * **Redragon Impact Elite (M913)** - 2.4G dongle (`VID: 25A7`, `PID: FA07`)
+* **Red Square IO x VXE R1 SE+** - донгл 2.4G (`VID: 0x373B`, `PID: 0x1085`)
 * ~~**Bluetooth devices** (headphones, gamepads, speakers) - anything that reports its battery to Windows itself. The percentage is read from the PnP device property `{104EA319-6EE2-4701-BD47-8DDBF425BBE5} 2` (`DEVPKEY_Device_BatteryLevel`)~~
 
 If a 2.4G dongle is present it takes the tray icon, and Bluetooth devices are listed in the tooltip. With no dongle the icon shows the lowest Bluetooth battery
